@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>B 站视频解析 · 字幕提取</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <h1>B 站视频解析</h1>
+      <p class="sub">粘贴链接 → 自动弹出扫码登录（只需一次）→ 官方字幕优先，无字幕自动本地转写</p>
+    </header>
+
+    <section class="panel">
+      <div class="input-row">
+        <input id="url" type="text" spellcheck="false"
+               placeholder="粘贴 B 站视频链接或 BV 号，例如 https://www.bilibili.com/video/BV1tA4y1976d">
+        <button id="go">开始解析</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="status-line">
+        <span class="dot" id="dot"></span>
+        <span id="status-text">空闲，等待链接</span>
+      </div>
+      <ol class="steps" id="steps">
+        <li data-stage="resolve">解析链接</li>
+        <li data-stage="login">登录态</li>
+        <li data-stage="subtitle">官方字幕</li>
+        <li data-stage="asr">本地转写</li>
+        <li data-stage="save">保存产物</li>
+      </ol>
+    </section>
+
+    <section class="panel hidden" id="result">
+      <div class="meta">
+        <h2 id="title"></h2>
+        <p class="meta-line" id="meta-line"></p>
+        <p class="meta-line" id="source-line"></p>
+        <div class="actions">
+          <a id="download" class="btn-ghost" href="/api/download">下载字幕文件</a>
+          <button id="copy" class="btn-ghost">复制全文</button>
+        </div>
+      </div>
+      <div class="transcript" id="transcript"></div>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

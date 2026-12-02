@@ -1,0 +1,153 @@
+const $ = (id) => document.getElementById(id);
+const STAGES = ["resolve", "login", "subtitle", "asr", "save"];
+let timer = null;
+let lastResult = null;
+
+function setDot(kind) {
+  $("dot").className = "dot" + (kind ? " " + kind : "");
+}
+
+function setStatus(text) {
+  $("status-text").textContent = text;
+}
+
+function markSteps(stage) {
+  if (stage === "audio") stage = "asr";
+  const items = document.querySelectorAll("#steps li");
+  items.forEach((li) => li.classList.remove("active", "done"));
+  if (stage === "done") {
+    items.forEach((li) => li.classList.add("done"));
+    return;
+  }
+  const idx = STAGES.indexOf(stage);
+  items.forEach((li, i) => {
+    if (idx < 0) return;
+    if (i < idx) li.classList.add("done");
+    else if (i === idx) li.classList.add("active");
+  });
+}
+
+function setRunning(flag) {
+  $("go").disabled = flag;
+  $("go").textContent = flag ? "解析中…" : "开始解析";
+}
+
+async function startParse() {
+  const url = $("url").value.trim();
+  if (!url) {
+    setStatus("请先粘贴 B 站视频链接");
+    $("url").focus();
+    return;
+  }
+  clearTimeout(timer);
+  $("result").classList.add("hidden");
+  $("transcript").textContent = "";
+  lastResult = null;
+  markSteps("");
+  setDot("running");
+  setStatus("任务启动中…");
+  setRunning(true);
+
+  try {
+    const resp = await fetch("/api/parse", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url })
+    });
+    const data = await resp.json();
+    if (!data.ok) {
+      setDot("error");
+      setStatus(data.error || "启动失败");
+      setRunning(false);
+      return;
+    }
+    poll();
+  } catch (err) {
+    setDot("error");
+    setStatus("无法连接本地服务：" + err.message);
+    setRunning(false);
+  }
+}
+
+async function poll() {
+  try {
+    const resp = await fetch("/api/status", { cache: "no-store" });
+    const s = await resp.json();
+    if (s.stage === "done") {
+      markSteps("done");
+      setDot("ok");
+      setStatus("解析完成");
+      setRunning(false);
+      await showResult();
+      return;
+    }
+    if (s.stage === "error") {
+      setDot("error");
+      setStatus("解析失败：" + (s.error || "未知错误"));
+      setRunning(false);
+      return;
+    }
+    markSteps(s.stage);
+    setDot("running");
+    setStatus(s.message || "处理中…");
+    timer = setTimeout(poll, 1200);
+  } catch (err) {
+    timer = setTimeout(poll, 2000);
+  }
+}
+
+async function showResult() {
+  const resp = await fetch("/api/result", { cache: "no-store" });
+  const data = await resp.json();
+  if (!data || !data.video) return;
+  lastResult = data;
+
+  const v = data.video;
+  $("title").textContent = v.title;
+  const minutes = Math.floor((v.duration || 0) / 60);
+  const seconds = (v.duration || 0) % 60;
+  $("meta-line").textContent =
+    "UP 主：" + (v.owner || "-") +
+    "　时长：" + minutes + ":" + String(seconds).padStart(2, "0") +
+    "　播放：" + (v.view || 0);
+  $("source-line").textContent =
+    "字幕来源：" + data.source + "　共 " + data.segments + " 段 / " + data.chars + " 字";
+  $("download").href = "/api/download";
+  $("result").classList.remove("hidden");
+
+  const box = $("transcript");
+  box.textContent = "";
+  const frag = document.createDocumentFragment();
+  (data.lines || []).forEach((line) => {
+    const row = document.createElement("div");
+    row.className = "line";
+    const ts = document.createElement("span");
+    ts.className = "ts";
+    ts.textContent = line.t;
+    const text = document.createElement("span");
+    text.className = "text";
+    text.textContent = line.text;
+    row.appendChild(ts);
+    row.appendChild(text);
+    frag.appendChild(row);
+  });
+  box.appendChild(frag);
+}
+
+async function copyAll() {
+  if (!lastResult) return;
+  const text = (lastResult.lines || []).map((l) => "[" + l.t + "] " + l.text).join("\n");
+  try {
+    await navigator.clipboard.writeText(text);
+    $("copy").textContent = "已复制";
+    setTimeout(() => { $("copy").textContent = "复制全文"; }, 1500);
+  } catch (err) {
+    setStatus("复制失败，请手动选择文本");
+  }
+}
+
+$("go").addEventListener("click", startParse);
+$("url").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") startParse();
+});
+$("copy").addEventListener("click", copyAll);
