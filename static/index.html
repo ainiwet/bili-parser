@@ -43,9 +43,21 @@
         <div class="actions">
           <a id="download" class="btn-ghost" href="/api/download">下载字幕文件</a>
           <button id="copy" class="btn-ghost">复制全文</button>
+          <button id="summarize" class="btn-ghost">生成总结</button>
         </div>
       </div>
       <div class="transcript" id="transcript"></div>
+    </section>
+
+    <section class="panel hidden" id="summary-panel">
+      <div class="status-line">
+        <span class="dot" id="s-dot"></span>
+        <span id="s-status">总结</span>
+      </div>
+      <div class="summary" id="summary"></div>
+      <div class="actions">
+        <a id="s-download" class="btn-ghost hidden" href="/api/summary-download">下载 Markdown</a>
+      </div>
     </section>
   </main>
   <script src="/static/app.js"></script>

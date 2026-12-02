@@ -151,3 +151,85 @@ $("url").addEventListener("keydown", (e) => {
   if (e.key === "Enter") startParse();
 });
 $("copy").addEventListener("click", copyAll);
+$("summarize").addEventListener("click", startSummary);
+
+async function startSummary() {
+  const panel = $("summary-panel");
+  const box = $("summary");
+  panel.classList.remove("hidden");
+  box.textContent = "";
+  $("s-download").classList.add("hidden");
+  $("s-dot").className = "dot running";
+  $("s-status").textContent = "正在生成总结…";
+  $("summarize").disabled = true;
+  try {
+    const resp = await fetch("/api/summarize", { method: "POST" });
+    const data = await resp.json();
+    if (!data.ok) throw new Error(data.error || "启动失败");
+    pollSummary();
+  } catch (err) {
+    $("s-dot").className = "dot error";
+    $("s-status").textContent = "总结失败：" + err.message;
+    $("summarize").disabled = false;
+  }
+}
+
+async function pollSummary() {
+  try {
+    const s = await (await fetch("/api/summary-status", { cache: "no-store" })).json();
+    if (s.stage === "done") {
+      $("s-dot").className = "dot ok";
+      $("s-status").textContent = "总结完成";
+      $("summarize").disabled = false;
+      $("s-download").classList.remove("hidden");
+      renderMarkdown(s.markdown || "", $("summary"));
+      return;
+    }
+    if (s.stage === "error") {
+      $("s-dot").className = "dot error";
+      $("s-status").textContent = "总结失败：" + (s.error || "未知错误");
+      $("summarize").disabled = false;
+      return;
+    }
+    $("s-status").textContent = s.message || "正在生成总结…";
+    setTimeout(pollSummary, 1500);
+  } catch (err) {
+    setTimeout(pollSummary, 2500);
+  }
+}
+
+function renderInline(text, parent) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  parts.forEach((part) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      const b = document.createElement("strong");
+      b.textContent = part.slice(2, -2);
+      parent.appendChild(b);
+    } else if (part) {
+      parent.appendChild(document.createTextNode(part));
+    }
+  });
+}
+
+function renderMarkdown(md, container) {
+  container.textContent = "";
+  md.split(/\r?\n/).forEach((raw) => {
+    const line = raw.trim();
+    if (!line) return;
+    let el;
+    if (/^#{1,4}\s/.test(line)) {
+      el = document.createElement("h3");
+      renderInline(line.replace(/^#{1,4}\s*/, ""), el);
+      el.className = "md-h";
+    } else if (/^[-*]\s+/.test(line) || /^\d+[.、]\s*/.test(line)) {
+      el = document.createElement("div");
+      el.className = "md-li";
+      renderInline(line.replace(/^([-*]|\d+[.、])\s*/, "· "), el);
+    } else {
+      el = document.createElement("p");
+      el.className = "md-p";
+      renderInline(line, el);
+    }
+    container.appendChild(el);
+  });
+}

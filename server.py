@@ -9,7 +9,7 @@ from urllib.parse import quote, urlparse
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 
-from core import pipeline  # noqa: E402
+from core import pipeline, summary  # noqa: E402
 
 PORT = int(os.environ.get("PORT", "8765"))
 STATIC_DIR = os.path.join(ROOT, "static")
@@ -47,10 +47,20 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(pipeline.result())
         if path == "/api/download":
             return self._download()
+        if path == "/api/summary-status":
+            return self._json(summary.state())
+        if path == "/api/summary-download":
+            return self._download_file(summary.state().get("path"))
         return self._static(path)
 
     def do_POST(self):
-        if urlparse(self.path).path != "/api/parse":
+        route = urlparse(self.path).path
+        if route == "/api/summarize":
+            ok, message = summary.start()
+            if not ok:
+                return self._json({"ok": False, "error": message}, 409)
+            return self._json({"ok": True})
+        if route != "/api/parse":
             return self._json({"ok": False, "error": "接口不存在"}, 404)
         length = int(self.headers.get("Content-Length") or 0)
         try:
@@ -77,7 +87,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _download(self):
         data = pipeline.result() or {}
-        file_path = data.get("subtitle_path")
+        return self._download_file(data.get("subtitle_path"))
+
+    def _download_file(self, file_path):
         if not file_path or not os.path.isfile(file_path):
             return self._json({"ok": False, "error": "暂无可下载文件"}, 404)
         with open(file_path, "rb") as f:

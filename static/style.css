@@ -204,3 +204,27 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+.summary {
+  font-size: 14px;
+  line-height: 1.9;
+  color: #c9d1d9;
+}
+
+.summary .md-h {
+  margin: 18px 0 6px;
+  font-size: 15px;
+  color: var(--accent);
+}
+
+.summary .md-p {
+  margin: 6px 0;
+}
+
+.summary .md-li {
+  margin: 4px 0 4px 6px;
+  padding-left: 10px;
+  border-left: 2px solid rgba(251, 114, 153, .35);
+}
+
+.summary strong { color: #fff; }

@@ -40,6 +40,20 @@ python server.py
 - 必需：Python 3.8+、`websocket-client`（读取登录态）
 - 可选：`faster-whisper`（仅在无官方字幕、需要本地转写时使用，首次会下载模型）
 
+### 配置在线大模型（生成总结）
+
+在项目根目录新建 `config.json`（已加入 .gitignore，不会提交）：
+
+```json
+{
+  "base": "https://api.deepseek.com",
+  "key": "sk-你的key",
+  "model": "deepseek-chat"
+}
+```
+
+`base` 使用 OpenAI 兼容地址，可替换为其他服务商；也可用环境变量 `BILI_LLM_BASE` / `BILI_LLM_KEY` / `BILI_LLM_MODEL` 覆盖。
+
 ## 三、目录结构
 
 ```
@@ -81,7 +95,6 @@ bili-parser/
 - 暂未接入大模型自动摘要，提炼部分由对话中的 AI 完成
 
 ## 八、总结输出规范
-
 提炼采用四段式，前三段只做转述、不掺杂主观感受：
 
 1. 第三人称转述（约 200 字，主语为 UP 主）
