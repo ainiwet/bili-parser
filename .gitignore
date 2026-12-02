@@ -12,3 +12,7 @@ __pycache__/
 
 # 本地密钥配置
 config.json
+
+# 隧道工具与临时请求体
+bin/
+payload.json

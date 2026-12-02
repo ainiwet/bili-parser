@@ -4,7 +4,7 @@ import json
 import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import quote, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
@@ -12,6 +12,8 @@ sys.path.insert(0, ROOT)
 from core import pipeline, summary  # noqa: E402
 
 PORT = int(os.environ.get("PORT", "8765"))
+HOST = os.environ.get("HOST", "127.0.0.1")
+ACCESS_CODE = os.environ.get("BILI_ACCESS_CODE", "")
 STATIC_DIR = os.path.join(ROOT, "static")
 
 MIME = {
@@ -39,8 +41,18 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, obj, code=200):
         self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"))
 
+    def _authorized(self):
+        if not ACCESS_CODE:
+            return True
+        code = self.headers.get("X-Access-Code") or ""
+        if not code:
+            code = (parse_qs(urlparse(self.path).query).get("code") or [""])[0]
+        return code == ACCESS_CODE
+
     def do_GET(self):
         path = urlparse(self.path).path
+        if path.startswith("/api/") and not self._authorized():
+            return self._json({"ok": False, "error": "需要访问码"}, 401)
         if path == "/api/status":
             return self._json(pipeline.state())
         if path == "/api/result":
@@ -55,6 +67,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = urlparse(self.path).path
+        if not self._authorized():
+            return self._json({"ok": False, "error": "需要访问码"}, 401)
         if route == "/api/summarize":
             ok, message = summary.start()
             if not ok:
@@ -101,8 +115,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    print("服务已启动: http://127.0.0.1:%d" % PORT, flush=True)
+    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    print("服务已启动: http://%s:%d" % (HOST, PORT), flush=True)
     server.serve_forever()
 
 

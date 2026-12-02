@@ -3,6 +3,16 @@ const STAGES = ["resolve", "login", "subtitle", "asr", "save"];
 let timer = null;
 let lastResult = null;
 
+const urlCode = new URLSearchParams(location.search).get("code");
+if (urlCode) localStorage.setItem("bili_code", urlCode);
+
+function api(url, options) {
+  const opts = Object.assign({}, options);
+  const code = localStorage.getItem("bili_code") || "";
+  opts.headers = Object.assign({}, opts.headers, { "X-Access-Code": code });
+  return fetch(url, opts);
+}
+
 function setDot(kind) {
   $("dot").className = "dot" + (kind ? " " + kind : "");
 }
@@ -49,12 +59,18 @@ async function startParse() {
   setRunning(true);
 
   try {
-    const resp = await fetch("/api/parse", {
+    const resp = await api("/api/parse", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url })
     });
     const data = await resp.json();
+    if (resp.status === 401) {
+      setDot("error");
+      setStatus("需要访问码，请使用分享者提供的完整链接（含 ?code=）");
+      setRunning(false);
+      return;
+    }
     if (!data.ok) {
       setDot("error");
       setStatus(data.error || "启动失败");
@@ -71,7 +87,7 @@ async function startParse() {
 
 async function poll() {
   try {
-    const resp = await fetch("/api/status", { cache: "no-store" });
+    const resp = await api("/api/status", { cache: "no-store" });
     const s = await resp.json();
     if (s.stage === "done") {
       markSteps("done");
@@ -97,7 +113,7 @@ async function poll() {
 }
 
 async function showResult() {
-  const resp = await fetch("/api/result", { cache: "no-store" });
+    const resp = await api("/api/result", { cache: "no-store" });
   const data = await resp.json();
   if (!data || !data.video) return;
   lastResult = data;
@@ -112,7 +128,8 @@ async function showResult() {
     "　播放：" + (v.view || 0);
   $("source-line").textContent =
     "字幕来源：" + data.source + "　共 " + data.segments + " 段 / " + data.chars + " 字";
-  $("download").href = "/api/download";
+  const code = localStorage.getItem("bili_code") || "";
+  $("download").href = "/api/download" + (code ? "?code=" + encodeURIComponent(code) : "");
   $("result").classList.remove("hidden");
 
   const box = $("transcript");
@@ -163,7 +180,7 @@ async function startSummary() {
   $("s-status").textContent = "正在生成总结…";
   $("summarize").disabled = true;
   try {
-    const resp = await fetch("/api/summarize", { method: "POST" });
+    const resp = await api("/api/summarize", { method: "POST" });
     const data = await resp.json();
     if (!data.ok) throw new Error(data.error || "启动失败");
     pollSummary();
@@ -176,7 +193,7 @@ async function startSummary() {
 
 async function pollSummary() {
   try {
-    const s = await (await fetch("/api/summary-status", { cache: "no-store" })).json();
+    const s = await (await api("/api/summary-status", { cache: "no-store" })).json();
     if (s.stage === "done") {
       $("s-dot").className = "dot ok";
       $("s-status").textContent = "总结完成";
