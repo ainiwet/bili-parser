@@ -91,6 +91,8 @@ class Handler(BaseHTTPRequestHandler):
     def _static(self, path):
         if path in ("", "/"):
             path = "/index.html"
+        if path.startswith("/static/"):
+            path = path[len("/static/") - 1:]
         target = os.path.abspath(os.path.join(STATIC_DIR, path.lstrip("/")))
         if not target.startswith(os.path.abspath(STATIC_DIR)) or not os.path.isfile(target):
             return self._send(404, b"Not Found", "text/plain; charset=utf-8")
