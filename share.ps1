@@ -26,7 +26,7 @@ $server = Start-Process python -ArgumentList "server.py" -WorkingDirectory $root
 Start-Sleep -Seconds 3
 
 if (Test-Path $log) { Remove-Item $log -Force }
-$proc = Start-Process $cf -ArgumentList "tunnel", "--url", "http://127.0.0.1:$Port", "--no-autoupdate" -RedirectStandardError $log -PassThru -WindowStyle Hidden
+$proc = Start-Process $cf -ArgumentList "tunnel", "--url", "http://127.0.0.1:$Port", "--no-autoupdate", "--edge-ip-version", "4" -RedirectStandardError $log -PassThru -WindowStyle Hidden
 
 $url = ""
 for ($i = 0; $i -lt 40; $i++) {

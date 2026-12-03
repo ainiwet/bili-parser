@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const STAGES = ["resolve", "login", "subtitle", "asr", "save"];
 let timer = null;
+let pollFails = 0;
 let lastResult = null;
 
 const urlCode = new URLSearchParams(location.search).get("code");
@@ -80,7 +81,7 @@ async function startParse() {
     poll();
   } catch (err) {
     setDot("error");
-    setStatus("无法连接本地服务：" + err.message);
+    setStatus("无法连接解析服务（网络中断或分享已停止），请稍后重试：" + err.message);
     setRunning(false);
   }
 }
@@ -106,8 +107,16 @@ async function poll() {
     markSteps(s.stage);
     setDot("running");
     setStatus(s.message || "处理中…");
+    pollFails = 0;
     timer = setTimeout(poll, 1200);
   } catch (err) {
+    pollFails += 1;
+    if (pollFails >= 4) {
+      setDot("error");
+      setStatus("连接中断，请刷新页面后重试");
+      setRunning(false);
+      return;
+    }
     timer = setTimeout(poll, 2000);
   }
 }
