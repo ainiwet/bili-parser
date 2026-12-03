@@ -3,12 +3,14 @@ param(
     [int]$Port = 8765
 )
 
+$ErrorActionPreference = "Stop"
+
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $cf = Join-Path $root "bin\cloudflared.exe"
 $log = Join-Path $root "tunnel.log"
 
 if (-not (Test-Path $cf)) {
-    Write-Host "缺少 bin\cloudflared.exe，请先下载 cloudflared" -ForegroundColor Red
+    Write-Host "Missing bin\cloudflared.exe" -ForegroundColor Red
     exit 1
 }
 
@@ -20,7 +22,7 @@ if ($conn) {
     Start-Sleep -Seconds 2
 }
 
-Start-Process python -ArgumentList "server.py" -WorkingDirectory $root -WindowStyle Hidden
+$server = Start-Process python -ArgumentList "server.py" -WorkingDirectory $root -WindowStyle Hidden -PassThru
 Start-Sleep -Seconds 3
 
 if (Test-Path $log) { Remove-Item $log -Force }
@@ -37,13 +39,13 @@ for ($i = 0; $i -lt 40; $i++) {
 
 if ($url) {
     Write-Host ""
-    Write-Host "分享链接（发给朋友即可）:" -ForegroundColor Green
+    Write-Host "Share URL:" -ForegroundColor Green
     Write-Host "$url/?code=$Code" -ForegroundColor Cyan
     Write-Host ""
-    Write-Host "访问码: $Code" -ForegroundColor Yellow
-    Write-Host "按 Ctrl+C 结束分享（关闭后链接失效）"
+    Write-Host "Access code: $Code" -ForegroundColor Yellow
+    Write-Host "Press Ctrl+C to stop sharing (link becomes invalid)."
 } else {
-    Write-Host "未能获取公网地址，请查看 tunnel.log" -ForegroundColor Red
+    Write-Host "Failed to get public URL, see tunnel.log" -ForegroundColor Red
 }
 
 $proc.WaitForExit()

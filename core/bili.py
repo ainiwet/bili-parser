@@ -3,9 +3,20 @@
 import hashlib
 import json
 import re
+import socket
 import time
 import urllib.parse
 import urllib.request
+
+# 只走 IPv4：部分网络到 B 站/CDN 的 IPv6 路由不通，会卡在 TLS 握手
+_orig_getaddrinfo = socket.getaddrinfo
+
+
+def _ipv4_getaddrinfo(*args, **kwargs):
+    return [info for info in _orig_getaddrinfo(*args, **kwargs) if info[0] == socket.AF_INET]
+
+
+socket.getaddrinfo = _ipv4_getaddrinfo
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
@@ -30,8 +41,15 @@ def _fetch(url, headers=None, timeout=30):
         return resp.read()
 
 
-def get_json(url, headers=None, timeout=30):
-    return json.loads(_fetch(url, headers, timeout).decode("utf-8"))
+def get_json(url, headers=None, timeout=30, retries=3):
+    last = None
+    for attempt in range(retries):
+        try:
+            return json.loads(_fetch(url, headers, timeout).decode("utf-8"))
+        except Exception as exc:  # 连接被重置/超时时退避重试
+            last = exc
+            time.sleep(1.5 * (attempt + 1))
+    raise last
 
 
 def resolve_bvid(text):
@@ -134,8 +152,8 @@ def download_subtitle(url):
             for x in body if (x.get("content") or "").strip()]
 
 
-def audio_url(bvid, cid):
-    """取最高码率音频流地址（无需登录）。"""
+def audio_urls(bvid, cid):
+    """取最高码率音频流地址列表（主地址 + 备用 CDN）。"""
     qs = sign({"bvid": bvid, "cid": cid, "fnval": 4048, "fnver": 0, "fourk": 1})
     data = get_json("https://api.bilibili.com/x/player/wbi/playurl?" + qs)
     if data.get("code") != 0:
@@ -144,7 +162,14 @@ def audio_url(bvid, cid):
     if not audios:
         raise RuntimeError("该视频没有可用的音频流")
     best = max(audios, key=lambda a: a.get("id", 0))
-    return best.get("baseUrl") or best.get("base_url")
+    urls = [best.get("baseUrl") or best.get("base_url")]
+    urls += best.get("backupUrl") or best.get("backup_url") or []
+    return [u for u in urls if u]
+
+
+def audio_url(bvid, cid):
+    """取最高码率音频流地址（主地址）。"""
+    return audio_urls(bvid, cid)[0]
 
 
 def download(url, dest, referer="https://www.bilibili.com/"):
@@ -152,7 +177,7 @@ def download(url, dest, referer="https://www.bilibili.com/"):
     headers = {"User-Agent": UA, "Referer": referer}
     req = urllib.request.Request(url, headers=headers)
     total = 0
-    with urllib.request.urlopen(req, timeout=120) as resp, open(dest, "wb") as f:
+    with urllib.request.urlopen(req, timeout=60) as resp, open(dest, "wb") as f:
         while True:
             chunk = resp.read(65536)
             if not chunk:

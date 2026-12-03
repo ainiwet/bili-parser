@@ -16,3 +16,7 @@ config.json
 # 隧道工具与临时请求体
 bin/
 payload.json
+
+*.wav
+audio_urls.txt
+probe.m4s

@@ -90,9 +90,36 @@ def _run(url):
             _set("audio", "没有官方字幕，下载音频准备转写")
             os.makedirs(CACHE_DIR, exist_ok=True)
             audio_path = os.path.join(CACHE_DIR, bvid + ".m4s")
-            bili.download(bili.audio_url(bvid, info["cid"]), audio_path)
-            _set("asr", "本地语音识别中（首次会下载模型，可能需要几分钟）")
-            rows, _ = asr.transcribe(audio_path, model_dir=os.path.join(CACHE_DIR, "models"))
+            if not (os.path.exists(audio_path) and os.path.getsize(audio_path) > 0):
+                urls = bili.audio_urls(bvid, info["cid"])
+                last_err = None
+                for url in urls:
+                    for _ in range(2):
+                        try:
+                            _set("audio", "正在下载音频（%d 个备用源）" % len(urls))
+                            bili.download(url, audio_path)
+                            last_err = None
+                            break
+                        except Exception as exc:  # 换备用 CDN 重试
+                            last_err = exc
+                    if last_err is None:
+                        break
+                if last_err is not None:
+                    raise RuntimeError("下载音频失败：%s" % last_err)
+            _set("asr", "本地语音识别中，请稍候…")
+            stop = threading.Event()
+            began = time.time()
+
+            def _tick():
+                while not stop.wait(5):
+                    used = int(time.time() - began)
+                    _set("asr", "本地语音识别中（已用 %d 分 %d 秒）" % (used // 60, used % 60))
+
+            threading.Thread(target=_tick, daemon=True).start()
+            try:
+                rows, _ = asr.transcribe(audio_path, model_dir=os.path.join(CACHE_DIR, "models"))
+            finally:
+                stop.set()
             source = "本地语音识别（faster-whisper small）"
             try:
                 os.remove(audio_path)

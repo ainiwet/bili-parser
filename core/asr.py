@@ -9,8 +9,12 @@ def transcribe(audio_path, model_size="small", model_dir=None):
     from faster_whisper import WhisperModel
 
     root = model_dir or os.path.join(os.getcwd(), "models")
-    os.makedirs(root, exist_ok=True)
-    model = WhisperModel(model_size, device="cpu", compute_type="int8", download_root=root)
+    local = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models", model_size)
+    if os.path.isfile(os.path.join(local, "model.bin")):
+        model = WhisperModel(local, device="cpu", compute_type="int8")
+    else:
+        os.makedirs(root, exist_ok=True)
+        model = WhisperModel(model_size, device="cpu", compute_type="int8", download_root=root)
     segments, info = model.transcribe(
         audio_path,
         language="zh",
