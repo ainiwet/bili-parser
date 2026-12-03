@@ -1,20 +1,20 @@
 :root {
-  --bg: #0d1117;
-  --panel: #161b22;
-  --panel-2: #1c2330;
-  --border: #2a3140;
-  --text: #e6edf3;
-  --muted: #8b949e;
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --panel-2: #f6f7f9;
+  --border: #e3e6ea;
+  --text: #1f2328;
+  --muted: #656d76;
   --accent: #fb7299;
-  --ok: #3fb950;
-  --err: #f85149;
+  --ok: #1a7f37;
+  --err: #cf222e;
 }
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  background: radial-gradient(1200px 600px at 20% -10%, #1b2433 0%, var(--bg) 55%);
+  background: var(--bg);
   color: var(--text);
   font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   min-height: 100vh;
@@ -145,7 +145,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 }
 
 .steps li.active {
-  color: #fff;
+  color: var(--text);
   border-color: var(--accent);
   background: rgba(251, 114, 153, .12);
 }
@@ -199,16 +199,16 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   padding-top: 3px;
 }
 
-.line .text { color: #c9d1d9; }
+.line .text { color: #24292f; }
 
 ::-webkit-scrollbar { width: 8px; }
-::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: #d0d7de; border-radius: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
 
 .summary {
   font-size: 14px;
   line-height: 1.9;
-  color: #c9d1d9;
+  color: #24292f;
 }
 
 .summary .md-h {
@@ -227,4 +227,4 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   border-left: 2px solid rgba(251, 114, 153, .35);
 }
 
-.summary strong { color: #fff; }
+.summary strong { color: #111418; }
