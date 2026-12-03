@@ -2,8 +2,11 @@
 """B 站接口封装：链接解析、视频信息、wbi 签名、官方字幕、音频流。"""
 import hashlib
 import json
+import os
 import re
+import shutil
 import socket
+import subprocess
 import time
 import urllib.parse
 import urllib.request
@@ -35,10 +38,31 @@ _MIXIN = [46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35, 27, 43, 5
 _wbi_cache = {"key": "", "ts": 0.0}
 
 
+def _fetch_curl(url, headers=None, timeout=30):
+    """urllib 被重置时用系统 curl 兜底（Windows 自带 curl）。"""
+    curl = shutil.which("curl") or r"C:\Windows\System32\curl.exe"
+    if not curl or not os.path.isfile(curl):
+        raise RuntimeError("curl 不可用")
+    hdrs = headers or BASE_HEADERS
+    cmd = [curl, "-s", "--ssl-no-revoke", "--max-time", str(timeout),
+           "-A", hdrs.get("User-Agent", UA),
+           "-e", hdrs.get("Referer", "https://www.bilibili.com/")]
+    if hdrs.get("Cookie"):
+        cmd += ["-H", "Cookie: " + hdrs["Cookie"]]
+    cmd.append(url)
+    out = subprocess.run(cmd, capture_output=True, timeout=timeout + 5)
+    if out.returncode != 0 or not out.stdout:
+        raise RuntimeError("curl 请求失败: " + out.stderr.decode("utf-8", "ignore")[:120])
+    return out.stdout
+
+
 def _fetch(url, headers=None, timeout=30):
-    req = urllib.request.Request(url, headers=headers or BASE_HEADERS)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read()
+    try:
+        req = urllib.request.Request(url, headers=headers or BASE_HEADERS)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.read()
+    except Exception:
+        return _fetch_curl(url, headers, timeout)
 
 
 def get_json(url, headers=None, timeout=30, retries=3):
